@@ -18,10 +18,33 @@ jobs:
   appimage:
     name: AppImage (x86_64)
     runs-on: ubuntu-24.04
+    # quick-sharun is built for Arch; the resulting AppImage bundles libc,
+    # Python, GTK and the rest, so it runs on any Linux distribution.
+    container: ghcr.io/pkgforge-dev/archlinux:latest
 
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      - name: Set up the AppImage build tools
+        uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
+
+      - name: Install application dependencies
+        run: |
+          pacman -S --needed --noconfirm \
+            python \
+            python-gobject \
+            python-cairo \
+            gtk4 \
+            libadwaita \
+            librsvg \
+            gdk-pixbuf2 \
+            shared-mime-info \
+            gsettings-desktop-schemas \
+            adwaita-icon-theme \
+            hicolor-icon-theme \
+            ttf-dejavu \
+            fontconfig
 
       - name: Read application version
         id: version
@@ -31,76 +54,24 @@ jobs:
           echo "value=$version" >> "$GITHUB_OUTPUT"
           echo "Building Cheese Terminator $version"
 
-      - name: Set up Python for appimage-builder
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            binutils \
-            desktop-file-utils \
-            fakeroot \
-            gtk-update-icon-cache \
-            libgdk-pixbuf2.0-dev \
-            patchelf \
-            python3-venv \
-            squashfs-tools \
-            zsync
-
-      - name: Install appimage-builder
-        run: |
-          builder="$RUNNER_TEMP/appimage-builder"
-          python3 -m venv "$builder"
-          "$builder/bin/python3" -m pip install --upgrade pip setuptools wheel
-          "$builder/bin/python3" -m pip install 'appimage-builder==1.1.0' packaging-legacy
-
-          # appimage-builder 1.1.0 parses Debian/Ubuntu package versions such
-          # as 1.21.1ubuntu2 with packaging.version, which rejects them. Point
-          # its apt package class at the legacy parser.
-          package_py="$("$builder/bin/python3" - <<'PY'
-          from pathlib import Path
-          import appimagebuilder
-
-          print(
-              Path(appimagebuilder.__file__).resolve().parent
-              / "modules" / "deploy" / "apt" / "package.py"
-          )
-          PY
-          )"
-          test -f "$package_py"
-          sed -i 's/^from packaging import version$/from packaging_legacy import version/' "$package_py"
-          grep -q '^from packaging_legacy import version$' "$package_py"
-
-          echo "$builder/bin" >> "$GITHUB_PATH"
-
       - name: Build AppImage
-        env:
-          APP_VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          rm -rf AppDir
-          rm -f ./*.AppImage ./*.AppImage.zsync
-          appimage-builder --recipe AppImageBuilder.yml --skip-test
+        run: sh packaging/build-appimage-anylinux.sh
 
       - name: Smoke-test AppImage
         run: |
-          sudo apt-get install -y --no-install-recommends xvfb x11-utils dbus-x11
-
-          image=$(ls Cheese-Terminator-*-x86_64.AppImage)
+          image=$(ls dist/*.AppImage)
           chmod +x "$image"
 
           set +e
-          timeout 15s xvfb-run -a dbus-run-session -- \
+          timeout 15s xvfb-run -a \
             env APPIMAGE_EXTRACT_AND_RUN=1 GDK_BACKEND=x11 \
                 GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1 \
-            "./$image" > /tmp/appimage-smoke.log 2>&1
+            "$image" > /tmp/appimage-smoke.log 2>&1
           rc=$?
           set -e
 
           cat /tmp/appimage-smoke.log
-          if grep -qiE 'Traceback|ModuleNotFoundError|ImportError|error while loading shared libraries' /tmp/appimage-smoke.log; then
+          if grep -qiE 'Traceback|ModuleNotFoundError|ImportError|error while loading shared libraries|GLIBC_.*not found' /tmp/appimage-smoke.log; then
             echo "AppImage failed to start cleanly." >&2
             exit 1
           fi
@@ -115,8 +86,8 @@ jobs:
         with:
           name: Cheese-Terminator-${{ steps.version.outputs.value }}-x86_64
           path: |
-            Cheese-Terminator-*.AppImage
-            Cheese-Terminator-*.AppImage.zsync
+            dist/*.AppImage
+            dist/*.AppImage.zsync
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -124,6 +95,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            Cheese-Terminator-*.AppImage
-            Cheese-Terminator-*.AppImage.zsync
+            dist/*.AppImage
+            dist/*.AppImage.zsync
           generate_release_notes: true

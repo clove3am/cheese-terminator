@@ -121,8 +121,7 @@ mct_data.py                 embedded: the 50 levels + sprite bitmaps, base64
 art/                        artwork for the How to Play dialog
 icons/hicolor/              the app icon, 64 through 512 px
 screenshots/                what it looks like
-packaging/                  desktop entry and AppImage launcher
-AppImageBuilder.yml         AppImage build recipe
+packaging/                  desktop entry and quick-sharun build script
 .github/workflows/          CI that builds the AppImage and publishes releases
 ```
 
@@ -139,23 +138,31 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-To build locally on an Ubuntu 24.04 machine (or container):
+The AppImage is built with [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages),
+which bundles libc, Python, PyGObject, GTK 4 and libadwaita along with the
+game. The result does not depend on the host's GTK or Python, and runs on
+glibc and musl distributions alike.
+
+To build locally, run the build inside Arch Linux:
 
 ```bash
-sudo apt-get install -y python3-venv patchelf fakeroot squashfs-tools \
-    desktop-file-utils gtk-update-icon-cache
-
-python3 -m venv .builder
-. .builder/bin/activate
-pip install 'appimage-builder==1.1.0' packaging-legacy
-
-APP_VERSION=$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' cheese_terminator.py) \
-    appimage-builder --recipe AppImageBuilder.yml --skip-test
+podman run --rm -it -v "$PWD:/work:Z" -w /work \
+    ghcr.io/pkgforge-dev/archlinux:latest
 ```
 
-`AppImageBuilder.yml` pulls the GTK 4, libadwaita, PyGObject and icon-theme
-packages from Ubuntu 24.04, then bundles the Python application and its data
-into a single portable file.
+Then, in the container:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pkgforge-dev/anylinux-setup-action/main/setup.sh | sh
+pacman -S --needed --noconfirm python python-gobject python-cairo gtk4 \
+    libadwaita librsvg gdk-pixbuf2 shared-mime-info gsettings-desktop-schemas \
+    adwaita-icon-theme hicolor-icon-theme ttf-dejavu fontconfig
+sh packaging/build-appimage-anylinux.sh
+```
+
+The AppImage and its zsync file land in `dist/`. The GitHub workflow does the
+same in `ghcr.io/pkgforge-dev/archlinux:latest` and smoke-tests the result
+under Xvfb before uploading it.
 
 ## Credits
 

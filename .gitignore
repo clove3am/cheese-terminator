@@ -4,10 +4,8 @@ __pycache__/
 
 # Local AppImage build output
 AppDir/
-appimage-builder-cache/
-.builder-venv/
+.appimage-stage/
+dist/
+squashfs-root/
 *.AppImage
 *.AppImage.zsync
-appimage-build/
-AppDir.squashfs
-squashfs-root/
