@@ -66,9 +66,32 @@ AppDir:
       # GTK 4, libadwaita and their rendering stack
       - libgtk-4-1
       - libadwaita-1-0
-      - libgl1
-      - libegl1
       - libcairo2
+      - libfontconfig1
+      # X11/Wayland client libraries. appimage-builder excludes the graphics
+      # stack by default to let the host provide GPU drivers, but the client
+      # libraries must travel with the bundle or GTK cannot start on a bare
+      # system.
+      - libx11-6
+      - libx11-xcb1
+      - libxcb1
+      - libxcb-render0
+      - libxcb-shm0
+      - libxcb-shape0
+      - libxcb-xfixes0
+      - libxcb-glx0
+      - libxcb-dri2-0
+      - libxcb-dri3-0
+      - libxcb-present0
+      - libxext6
+      - libxrender1
+      - libxi6
+      - libxtst6
+      - libsm6
+      - libice6
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
       # Icon themes, SVG pixbuf loader, settings schemas and fonts
       - adwaita-icon-theme
       - hicolor-icon-theme
@@ -79,6 +102,20 @@ AppDir:
       - fonts-cantarell
       - fonts-dejavu-core
     exclude: []
+
+  # appimage-builder 1.1.0 does not create runtime/compat/lib64 on Ubuntu; the
+  # missing symlink makes AppRun fail with "APPRUN_ERROR: No such file or
+  # directory" as soon as it has to use the bundled libc. Fixed upstream after
+  # the 1.1.0 release (appimage-builder issue #387).
+  after_runtime: |
+    set -eux
+    compat="$TARGET_APPDIR/runtime/compat"
+    linker=$(find "$compat/usr" -name 'ld-linux-x86-64.so.2' -printf '%h\n' | head -n 1)
+    if [ -n "$linker" ]; then
+        relative=${linker#"$compat"/}
+        rm -rf "$compat/lib64"
+        ln -s "$relative" "$compat/lib64"
+    fi
 
   runtime:
     env:

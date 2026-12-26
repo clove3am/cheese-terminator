@@ -10,3 +10,4 @@ appimage-builder-cache/
 *.AppImage.zsync
 appimage-build/
 AppDir.squashfs
+squashfs-root/
