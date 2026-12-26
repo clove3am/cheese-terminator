@@ -1,0 +1,92 @@
+# AppImage recipe for Cheese Terminator.
+#
+# Build on Ubuntu 24.04 (Noble), which has GTK 4.14 and libadwaita 1.5 --
+# libadwaita 1.5 is required for Adw.Dialog and Adw.AlertDialog.
+#
+#   APP_VERSION=$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' cheese_terminator.py) \
+#       appimage-builder --recipe AppImageBuilder.yml --skip-test
+#
+version: 1
+
+script: |
+  set -eux
+  rm -rf "$TARGET_APPDIR"
+  mkdir -p \
+      "$TARGET_APPDIR/usr/bin" \
+      "$TARGET_APPDIR/usr/src" \
+      "$TARGET_APPDIR/usr/share/applications"
+
+  # The application, its embedded data, and the artwork it loads at runtime.
+  cp -a cheese_terminator.py mct_data.py art icons "$TARGET_APPDIR/usr/src/"
+
+  install -Dm755 packaging/cheese-terminator \
+      "$TARGET_APPDIR/usr/bin/cheese-terminator"
+  install -Dm644 packaging/io.github.clove3am.CheeseTerminator.desktop \
+      "$TARGET_APPDIR/usr/share/applications/io.github.clove3am.CheeseTerminator.desktop"
+
+  for size in 64 128 256 512; do
+      install -Dm644 \
+          "icons/hicolor/${size}x${size}/apps/io.github.clove3am.CheeseTerminator.png" \
+          "$TARGET_APPDIR/usr/share/icons/hicolor/${size}x${size}/apps/io.github.clove3am.CheeseTerminator.png"
+  done
+
+AppDir:
+  path: ./AppDir
+
+  app_info:
+    id: io.github.clove3am.CheeseTerminator
+    name: Cheese Terminator
+    icon: io.github.clove3am.CheeseTerminator
+    version: "{{APP_VERSION}}"
+    # AppRun requires an ELF main executable; the bundled interpreter is it,
+    # and the application script is handed to it as the argument.
+    exec: usr/bin/python3
+    exec_args: $APPDIR/usr/src/cheese_terminator.py $@
+
+  apt:
+    arch: amd64
+    sources:
+      - sourceline: 'deb [arch=amd64] http://archive.ubuntu.com/ubuntu noble main universe'
+        key_url: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x871920D1991BC93C'
+      - sourceline: 'deb [arch=amd64] http://archive.ubuntu.com/ubuntu noble-updates main universe'
+        key_url: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x871920D1991BC93C'
+      - sourceline: 'deb [arch=amd64] http://security.ubuntu.com/ubuntu noble-security main universe'
+        key_url: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x871920D1991BC93C'
+    include:
+      # Python and the GObject bindings
+      - python3
+      - python3-gi
+      - python3-gi-cairo
+      - python3-cairo
+      - gir1.2-glib-2.0
+      - gir1.2-gtk-4.0
+      - gir1.2-adw-1
+      - gir1.2-gdkpixbuf-2.0
+      - gir1.2-pango-1.0
+      # GTK 4, libadwaita and their rendering stack
+      - libgtk-4-1
+      - libadwaita-1-0
+      - libgl1
+      - libegl1
+      - libcairo2
+      # Icon themes, SVG pixbuf loader, settings schemas and fonts
+      - adwaita-icon-theme
+      - hicolor-icon-theme
+      - librsvg2-common
+      - gdk-pixbuf2.0-bin
+      - shared-mime-info
+      - gsettings-desktop-schemas
+      - fonts-cantarell
+      - fonts-dejavu-core
+    exclude: []
+
+  runtime:
+    env:
+      # python3-gi lives in Debian's dist-packages directory; add it explicitly
+      # so the bundled interpreter can always find gi and cairo.
+      PYTHONPATH: '${APPDIR}/usr/lib/python3/dist-packages:${APPDIR}/usr/src'
+
+AppImage:
+  arch: x86_64
+  file_name: 'Cheese-Terminator-{{APP_VERSION}}-x86_64.AppImage'
+  update-information: 'gh-releases-zsync|clove3am|cheese-terminator|latest|Cheese-Terminator-*-x86_64.AppImage.zsync'

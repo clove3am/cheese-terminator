@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launcher used inside the AppImage. AppRun exports APPDIR; when the AppDir is
+# run directly, work it out from this script's location (usr/bin/../..).
+set -eu
+if [ -z "${APPDIR:-}" ]; then
+    APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+fi
+exec "$APPDIR/usr/bin/python3" "$APPDIR/usr/src/cheese_terminator.py" "$@"

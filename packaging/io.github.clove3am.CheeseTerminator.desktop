@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Cheese Terminator
+GenericName=Cheese Puzzle Game
+Comment=Push every wheel of cheese onto a red dot
+Exec=cheese-terminator
+Icon=io.github.clove3am.CheeseTerminator
+Terminal=false
+Categories=Game;LogicGame;
+Keywords=cheese;terminator;sokoban;puzzle;1992;windows;
+StartupNotify=true
+StartupWMClass=io.github.clove3am.CheeseTerminator

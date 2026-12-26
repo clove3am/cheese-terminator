@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Local AppImage build output
+AppDir/
+appimage-builder-cache/
+.builder-venv/
+*.AppImage
+*.AppImage.zsync
+appimage-build/
+AppDir.squashfs
